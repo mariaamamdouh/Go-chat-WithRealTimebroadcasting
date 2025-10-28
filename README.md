@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Assignment 04 — Simple Chatroom using Go RPC
 
 ## 📌 Description
@@ -51,3 +52,7 @@ Each client will:
 ## 🎥 Demonstration Video
 📌 Link to recording of running application:  
 👉 https://drive.google.com/file/d/1jpK2bK8fK_cae_95pcA73ZSB1cb7YrK6/view?usp=sharing
+=======
+# simple-chatroom
+Simple RPC chatroom in Go
+>>>>>>> 0cd1686a1575f44b00a2f0c4da5ce397ac5cafbb
