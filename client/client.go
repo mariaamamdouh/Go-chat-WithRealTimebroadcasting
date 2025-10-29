@@ -19,9 +19,9 @@ type Reply struct {
 }
 
 func main() {
-	client, err := rpc.Dial("tcp", "localhost:1234")
+	client, err := rpc.Dial("tcp", "127.0.0.1:1234")
 	if err != nil {
-		log.Fatal("Connection error:", err)
+		log.Fatal("Error connecting to server:", err)
 	}
 	defer client.Close()
 
@@ -31,8 +31,19 @@ func main() {
 	name, _ := reader.ReadString('\n')
 	name = strings.TrimSpace(name)
 
-	fmt.Printf("Welcome %s! You've joined the chat. Type a message to see the chat history.\n", name)
-	fmt.Println("Enter message (or 'exit' to quit):")
+	fmt.Printf("Welcome %s! You've joined the chat.\n", name)
+
+	var initial Reply
+	err = client.Call("ChatServer.GetHistory", "", &initial)
+	if err == nil && len(initial.History) > 0 {
+		fmt.Println("\n--- Previous Chat History ---")
+		for _, msg := range initial.History {
+			fmt.Println(msg)
+		}
+		fmt.Println("-----------------------------")
+	}
+
+	fmt.Println("Type messages (or 'exit' to quit):")
 
 	for {
 		fmt.Print("> ")
@@ -45,9 +56,7 @@ func main() {
 		}
 
 		var reply Reply
-		err = client.Call("ChatServer.SendMessage",
-			Message{User: name, Content: text},
-			&reply)
+		err = client.Call("ChatServer.SendMessage", Message{User: name, Content: text}, &reply)
 
 		if err != nil {
 			fmt.Println("Server error:", err)

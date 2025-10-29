@@ -1,58 +1,62 @@
-<<<<<<< HEAD
-# Assignment 04 — Simple Chatroom using Go RPC
+🗨️ Go RPC Chat Application
+📌 Overview
 
-## 📌 Description
-This application implements a **Simple Chatroom** using Golang RPC based on *Demo 1*.  
-Multiple clients can connect to a coordinating server, send chat messages, and receive the full chat history on each message.
+This is a simple Chat Application built using Go (Golang) and RPC (Remote Procedure Call).
+The app allows multiple clients to connect to a server, send messages, and see the full chat history.
 
-The server persists all messages in a long list (in memory), and exposes RPC functions that allow clients to:
-1️⃣ Send a message to the server  
-2️⃣ Fetch the complete chat history
+It demonstrates:
 
-The client runs in a continuous loop until:
-- The user types **exit**, or  
-- The program is stopped using **Ctrl + C**
+Basic client-server communication using Go’s net/rpc package
 
----
+Safe concurrent access with sync.Mutex
 
-## 🧩 RPC Functions
+Real-time message broadcasting (chat history is shared across all clients)
 
-| Component | RPC Behavior |
-|----------|--------------|
-| Client   | Calls remote procedure to send a message and request message history |
-| Server   | Stores every message, returns full history on every new message |
+🛠️ How It Works
+🧩 Server (server.go)
 
-The server terminal also prints the messages it receives.
+Listens for client connections on port 1234
 
----
+Receives messages from clients
 
-## 🛠 How to Run the Project
+Stores them in memory
 
-### ✅ Step 1 — Start the server
-```bash
+Returns the full chat history to clients
+
+💬 Client (client.go)
+
+Connects to the server
+
+Sends messages typed by the user
+
+Displays the chat history after each message
+
+▶️ How to Run
+1️⃣ Run the Server
 go run server.go
-```
-Expected output:
-```
-Chat server running on port 1234...
-```
 
-### ✅ Step 2 — Run one or more clients (multiple terminals)
-```bash
+
+You should see:
+
+Chat server running on 127.0.0.1:1234...
+
+2️⃣ Run the Client
+
+Open another terminal window and run:
+
 go run client.go
-```
 
-Each client will:
-- Ask for username
-- Send messages until `exit`
-- Display full updated chat history
 
----
+Then:
 
-## 🎥 Demonstration Video
-📌 Link to recording of running application:  
-👉 https://drive.google.com/file/d/1jpK2bK8fK_cae_95pcA73ZSB1cb7YrK6/view?usp=sharing
-=======
-# simple-chatroom
-Simple RPC chatroom in Go
->>>>>>> 0cd1686a1575f44b00a2f0c4da5ce397ac5cafbb
+Enter your name when prompted
+
+Type messages and press Enter
+
+Type exit to quit the chat
+
+You can open multiple client terminals to simulate a group chat.
+
+🎥 Demo Recording
+
+🎬 Demo video: https://drive.google.com/file/d/18fE4cunbo2sHNTZtLj1vl6ElLzoXqy7V/view
