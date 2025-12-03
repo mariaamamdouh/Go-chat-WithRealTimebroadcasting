@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"log"
+	"net"
 	"net/rpc"
 	"os"
 	"strings"
@@ -14,59 +15,71 @@ type Message struct {
 	Content string
 }
 
-type Reply struct {
-	History []string
+type Empty struct{}
+
+type JoinArgs struct {
+	UserID     string
+	ClientAddr string
+}
+
+type Client struct{}
+
+func (c *Client) Receive(msg Message, reply *Empty) error {
+	fmt.Printf("\n[%s] %s\n> ", msg.User, msg.Content)
+	return nil
 }
 
 func main() {
-	client, err := rpc.Dial("tcp", "127.0.0.1:1234")
-	if err != nil {
-		log.Fatal("Error connecting to server:", err)
-	}
-	defer client.Close()
-
 	reader := bufio.NewReader(os.Stdin)
 
 	fmt.Print("Enter your name: ")
 	name, _ := reader.ReadString('\n')
 	name = strings.TrimSpace(name)
 
-	fmt.Printf("Welcome %s! You've joined the chat.\n", name)
+	// start RPC listener
+	clientRPC := new(Client)
+	rpc.Register(clientRPC)
 
-	var initial Reply
-	err = client.Call("ChatServer.GetHistory", "", &initial)
-	if err == nil && len(initial.History) > 0 {
-		fmt.Println("\n--- Previous Chat History ---")
-		for _, msg := range initial.History {
-			fmt.Println(msg)
+	listener, err := net.Listen("tcp", ":0")
+	if err != nil {
+		log.Fatal(err)
+	}
+	clientAddr := listener.Addr().String()
+
+	go func() {
+		for {
+			conn, _ := listener.Accept()
+			go rpc.ServeConn(conn)
 		}
-		fmt.Println("-----------------------------")
+	}()
+
+	server, err := rpc.Dial("tcp", "127.0.0.1:1234")
+	if err != nil {
+		log.Fatal("Cannot connect to server:", err)
 	}
 
-	fmt.Println("Type messages (or 'exit' to quit):")
+	var reply Empty
+	err = server.Call("ChatServer.Join",
+		JoinArgs{UserID: name, ClientAddr: clientAddr},
+		&reply)
+	if err != nil {
+		log.Fatal("Join failed:", err)
+	}
+
+	fmt.Println("Connected! Start typing...")
 
 	for {
 		fmt.Print("> ")
 		text, _ := reader.ReadString('\n')
 		text = strings.TrimSpace(text)
 
-		if strings.ToLower(text) == "exit" {
-			fmt.Println("Goodbye!")
+		if text == "exit" {
+			fmt.Println("Bye!")
 			break
 		}
 
-		var reply Reply
-		err = client.Call("ChatServer.SendMessage", Message{User: name, Content: text}, &reply)
-
-		if err != nil {
-			fmt.Println("Server error:", err)
-			break
-		}
-
-		fmt.Println("\n--- Chat History ---")
-		for _, msg := range reply.History {
-			fmt.Println(msg)
-		}
-		fmt.Println("--------------------")
+		server.Call("ChatServer.SendMessage",
+			Message{User: name, Content: text},
+			&reply)
 	}
 }

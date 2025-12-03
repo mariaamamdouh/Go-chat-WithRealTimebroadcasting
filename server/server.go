@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -14,69 +13,86 @@ type Message struct {
 	Content string
 }
 
-type Reply struct {
-	History []string
+type JoinArgs struct {
+	UserID     string
+	ClientAddr string
 }
+
+type Empty struct{}
 
 type ChatServer struct {
-	mu       sync.Mutex
-	messages []string
+	mu      sync.Mutex
+	clients map[string]string
 }
 
-func (cs *ChatServer) SendMessage(msg Message, reply *Reply) error {
-	if msg.Content == "" {
-		return errors.New("empty message")
+func NewChatServer() *ChatServer {
+	return &ChatServer{
+		clients: make(map[string]string),
 	}
+}
 
-	cs.mu.Lock()
-	defer cs.mu.Unlock()
+func (s *ChatServer) Join(args JoinArgs, reply *Empty) error {
+	s.mu.Lock()
+	s.clients[args.UserID] = args.ClientAddr
+	s.mu.Unlock()
 
-	formatted := fmt.Sprintf("%s: %s", msg.User, msg.Content)
-	cs.messages = append(cs.messages, formatted)
+	fmt.Println("Client Joined:", args.UserID)
 
-	fmt.Println(formatted)
-
-	*reply = Reply{History: append([]string(nil), cs.messages...)}
+	// broadcast join message
+	s.broadcast(Message{
+		User:    "SYSTEM",
+		Content: fmt.Sprintf("User %s joined", args.UserID),
+	})
 
 	return nil
 }
 
-func (cs *ChatServer) GetHistory(_ string, reply *Reply) error {
-	cs.mu.Lock()
-	defer cs.mu.Unlock()
-
-	*reply = Reply{History: append([]string(nil), cs.messages...)}
+func (s *ChatServer) SendMessage(msg Message, reply *Empty) error {
+	fmt.Println("Received from", msg.User, ":", msg.Content)
+	s.broadcast(msg)
 	return nil
 }
 
-func main() {
-	fmt.Println("Chat server running on 127.0.0.1:1234...")
-
-	chatServer := new(ChatServer)
-	err := rpc.Register(chatServer)
-	if err != nil {
-		log.Fatal("Error registering RPC:", err)
+func (s *ChatServer) broadcast(msg Message) {
+	s.mu.Lock()
+	clients := make(map[string]string)
+	for id, addr := range s.clients {
+		clients[id] = addr
 	}
+	s.mu.Unlock()
 
-	listener, err := net.Listen("tcp", "127.0.0.1:1234")
-	if err != nil {
-		log.Fatal("Listener error:", err)
-	}
-
-	defer func() {
-		if r := recover(); r != nil {
-			fmt.Println("Panic recovered:", r)
-		}
-	}()
-
-	for {
-		conn, err := listener.Accept()
-		if err != nil {
-			fmt.Println("Accept error:", err)
+	for user, addr := range clients {
+		if user == msg.User {
 			continue
 		}
 
-		fmt.Println("New client connected:", conn.RemoteAddr())
+		go func(clientAddr string) {
+			client, err := rpc.Dial("tcp", clientAddr)
+			if err != nil {
+				fmt.Println("Broadcast error:", err)
+				return
+			}
+			defer client.Close()
+
+			var r Empty
+			client.Call("Client.Receive", msg, &r)
+		}(addr)
+	}
+}
+
+func main() {
+	server := NewChatServer()
+	rpc.Register(server)
+
+	l, err := net.Listen("tcp", ":1234")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println("Server running at 1234 ...")
+
+	for {
+		conn, _ := l.Accept()
 		go rpc.ServeConn(conn)
 	}
 }
